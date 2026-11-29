@@ -25,8 +25,18 @@ claude mcp add revestor -- npx tsx /full/path/to/GF_RatioRadar/scripts/revestor-
 
 Hosted, as a remote connector: `POST https://<host>/api/mcp` (Streamable HTTP, stateless JSON replies).
 Set `MCP_ACCESS_KEY` and pass it as `Authorization: Bearer <key>` or `?key=<key>`.
-Vercel previews sit behind Vercel Authentication, which an AI assistant cannot sign in to, so a hosted demo needs either a
-deployment outside that protection (with `MCP_ACCESS_KEY` set) or Vercel's protection bypass for automation.
+Vercel previews sit behind Vercel Authentication, which an AI assistant cannot sign in to. The demo therefore uses two secrets
+in the connector URL, set up on 2026-11-29:
+
+```
+https://<preview host>/api/mcp?x-vercel-protection-bypass=<bypass secret>&key=<MCP_ACCESS_KEY>
+```
+
+- `x-vercel-protection-bypass`: a Vercel "Protection Bypass for Automation" secret on the `ratio-radar` project. It lets a
+  request past the team login. It works for every page of every protected deployment in the project, not only `/api/mcp`.
+- `key`: `MCP_ACCESS_KEY`, set as a preview environment variable for this branch only.
+
+Neither secret is stored in this repo. Revoke the bypass secret in Vercel (Project Settings, Deployment Protection) when the demo is over.
 
 ## Before any public launch
 
