@@ -74,8 +74,25 @@ describe("MCP tools", () => {
   it("loan_officer_handoff returns a tagged link and collects nothing", async () => {
     const r = await call("loan_officer_handoff", { ...fresno, down_pct: 25, loan_type: "40-year" });
     const url = new URL(r.structuredContent!.url);
-    expect(url.origin).toBe("https://revestor.example");
-    expect(Object.fromEntries(url.searchParams)).toMatchObject({ utm_medium: "mcp", price: "349000", zip: "93706", down: "25", loan: "40-year" });
+    expect(url.origin + url.pathname).toBe("https://revestor.example/check");
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ utm_medium: "mcp", price: "349000", zip: "93706", down: "25", loan: "40-year", tax: "3640" });
+    expect(url.searchParams.get("sid")).toMatch(/^s_[a-z0-9]{6,20}$/);
+    expect(r.structuredContent!.scenarioId).toBe(url.searchParams.get("sid"));
     expect(r.structuredContent!.sent).toBe(false);
+  });
+  it("dscr_quote uses the user's rent when given and says so", async () => {
+    const est = await call("dscr_quote", fresno);
+    const own = await call("dscr_quote", { ...fresno, monthly_rent: 2000 });
+    expect(own.structuredContent).toMatchObject({ rentBasis: "provided", monthlyRent: 2000 });
+    expect(own.structuredContent!.dscr).toBeLessThan(est.structuredContent!.dscr);
+    expect(own.content[0].text).toContain("as provided by the user");
+    expect(est.structuredContent!.rentBasis).toBe("estimate");
+  });
+  it("dscr_quote flags an address with no rent estimate instead of presenting a guess as real", async () => {
+    const r = await call("dscr_quote", { price: 400000, zip: "10001", address: "1 Unknown St" });
+    expect(r.structuredContent!.rentBasis).toBe("placeholder");
+    expect(r.content[0].text).toContain("should not be relied on");
+    const zipOnly = await call("dscr_quote", { price: 300000, zip: "77036", beds: 4 });
+    expect(zipOnly.structuredContent!.rentBasis).toBe("estimate");
   });
 });

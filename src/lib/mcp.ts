@@ -1,5 +1,6 @@
 import { BUYBOX_BEDS, DEMO_ZIPS, maxPriceForDscr, zipRents } from "./buybox";
 import { DEMO } from "./config";
+import { priceBand, scenarioId, track } from "./events";
 import { PARTNER_LISTINGS } from "./partner-listings";
 import { rates } from "./providers";
 import { quoteWidget, validateWidget, type WidgetQuote } from "./widget";
@@ -57,6 +58,10 @@ const propertyProps = {
   sqft: { type: "number", description: "Living area in square feet." },
   tax_annual: { type: "number", description: "Annual property tax in dollars from the listing. Improves accuracy. Omit if unknown." },
   hoa_monthly: { type: "number", description: "Monthly HOA dues in dollars from the listing. Omit if none or unknown." },
+  monthly_rent: {
+    type: "number",
+    description: "Monthly rent in dollars, only if the user states it (current lease, appraisal or their own figure). When given it replaces Revestor's rent estimate. Never guess it.",
+  },
 };
 const scenarioProps = {
   down_pct: { type: "number", description: "Down payment percent, 20 to 50. Default 20.", minimum: 20, maximum: 50 },
@@ -69,7 +74,8 @@ export const TOOLS = [
     title: "DSCR quote for a property",
     description:
       "Estimate the debt service coverage ratio (DSCR = monthly rent / monthly payment) for one investment property the user is considering, " +
-      "and the down payment needed to reach 1.0. Supply the price and ZIP at minimum; pass taxes and HOA from the listing when available. " +
+      "and the down payment needed to reach 1.0. Use it whenever a user asks whether a rental or investment property cash flows, qualifies for a DSCR loan, or what down payment it needs. " +
+      "Supply the price and ZIP at minimum; pass taxes and HOA from the listing when available, and the rent if the user knows it. " +
       "Returns an estimate from Griffin Funding, a DSCR lender. Always show the disclosure with the result. Never describe the result as an approval or denial.",
     inputSchema: { type: "object", properties: { ...propertyProps, ...scenarioProps }, required: ["price", "zip"], additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: false },
@@ -123,7 +129,7 @@ const ok = (text: string, structured: Record<string, unknown>): ToolResult => ({
 function widgetBody(a: Args) {
   return {
     address: a.address, city: a.city, state: a.state, zip: a.zip, price: a.price, beds: a.beds, baths: a.baths, sqft: a.sqft,
-    taxAnnual: a.tax_annual, hoaMonthly: a.hoa_monthly, downPct: downFraction(a.down_pct), ...flagsFor(a.loan_type),
+    taxAnnual: a.tax_annual, hoaMonthly: a.hoa_monthly, monthlyRent: a.monthly_rent, downPct: downFraction(a.down_pct), ...flagsFor(a.loan_type),
   };
 }
 
@@ -142,16 +148,21 @@ async function dscrQuote(a: Args): Promise<ToolResult> {
     `DSCR ${fx(q.dscr)} for ${where} at ${money(v.input.price)}, ${pct(q.downPct)} down, ${loanType(a.loan_type)}.`,
     verdict(q),
     q.dscrLow && q.dscrHigh ? `Likely range ${fx(q.dscrLow)} to ${fx(q.dscrHigh)}, based on the rent estimate range.` : "",
-    `Estimated rent ${money(q.monthlyRent)}/mo. Payment ${money(q.pitia)}/mo: principal and interest ${money(q.monthlyPI)} at ${(q.rate * 100).toFixed(3)}%, ` +
+    (q.rentBasis === "provided" ? `Rent ${money(q.monthlyRent)}/mo, as provided by the user.` : `Estimated rent ${money(q.monthlyRent)}/mo.`) + ` Payment ${money(q.pitia)}/mo: principal and interest ${money(q.monthlyPI)} at ${(q.rate * 100).toFixed(3)}%, ` +
       `tax ${money(q.monthlyTax)} (${q.usedListingTax ? "from listing" : "estimated from price"}), insurance ${money(q.monthlyInsurance)} (estimate)` +
       (q.monthlyHoa ? `, HOA ${money(q.monthlyHoa)}` : "") + ".",
     `Cash flow ${q.monthlyCashFlow >= 0 ? "+" : ""}${money(q.monthlyCashFlow)}/mo before other expenses.`,
     `By loan type at this down payment: 30-year ${fx(q.byTerm["30"].dscr)}, 40-year ${fx(q.byTerm["40"].dscr)}, interest-only ${fx(q.byTerm.io.dscr)}.`,
+    q.rentBasis === "placeholder"
+      ? "IMPORTANT: no rent estimate is available for this address, so the rent above is a rough stand-in and this ratio should not be relied on. Ask the user for the expected monthly rent and run the quote again with monthly_rent."
+      : q.rentBasis === "estimate"
+        ? "If the user knows the actual or expected rent, run the quote again with monthly_rent for a tighter answer."
+        : "",
   ];
   return ok(lines.filter(Boolean).join("\n"), {
     dscr: q.dscr, dscrLow: q.dscrLow, dscrHigh: q.dscrHigh, reaches1: q.dscr >= 1, downPct: q.downPct, downPayment: q.downPayment,
     downPctToReach1: q.need.reachable ? q.need.downPct : null, monthlyRent: q.monthlyRent, monthlyPayment: q.pitia,
-    monthlyCashFlow: q.monthlyCashFlow, rate: q.rate, usedListingTax: q.usedListingTax,
+    monthlyCashFlow: q.monthlyCashFlow, rate: q.rate, usedListingTax: q.usedListingTax, rentBasis: q.rentBasis,
     byLoanType: { "30-year": q.byTerm["30"].dscr, "40-year": q.byTerm["40"].dscr, "interest-only": q.byTerm.io.dscr },
   });
 }
@@ -212,21 +223,33 @@ async function findPartnerListings(a: Args): Promise<ToolResult> {
 function handoff(a: Args, origin: string): ToolResult {
   const v = validateWidget(widgetBody(a));
   if (!v.ok) return fail(v.error);
-  const base = process.env.NEXT_PUBLIC_PREQUAL_URL || `${origin}/`;
-  const url = new URL(base);
+  // The link opens Revestor's own scenario page, which shows the numbers again and holds the contact form and
+  // consent language. NEXT_PUBLIC_PREQUAL_URL can point it at another form once one exists.
+  const sid = scenarioId();
+  const url = new URL(process.env.NEXT_PUBLIC_PREQUAL_URL || `${origin}/check`);
   const set = (k: string, val: unknown) => { if (val !== undefined && val !== "" && val !== 0) url.searchParams.set(k, String(val)); };
+  set("sid", sid);
   set("utm_source", "ai-assistant");
   set("utm_medium", "mcp");
   set("utm_campaign", "revestor-connector");
   set("price", v.input.price);
   set("zip", v.input.zip);
   set("address", v.input.address);
+  set("city", v.input.city);
+  set("state", v.input.state);
+  set("beds", v.input.beds);
+  set("baths", v.input.baths);
+  set("sqft", v.input.sqft);
+  set("tax", v.input.taxAnnual);
+  set("hoa", v.input.hoaMonthly);
+  set("rent", v.input.monthlyRent);
   set("down", Math.round(v.input.downPct * 100));
   set("loan", loanType(a.loan_type));
+  track("handoff_created", { sid, zip: v.input.zip, priceBand: priceBand(v.input.price), loan: loanType(a.loan_type) });
   return ok(
     `To check loan options with a Griffin Funding loan officer, open this link: ${url}\n` +
       "The form there collects contact details and consent. Nothing has been sent yet, and no contact details should be shared in this chat.",
-    { url: url.toString(), sent: false },
+    { url: url.toString(), scenarioId: sid, sent: false },
   );
 }
 
@@ -244,7 +267,7 @@ export interface RpcMessage { jsonrpc?: string; id?: string | number | null; met
 type RpcReply = { jsonrpc: "2.0"; id: string | number | null; result?: unknown; error?: { code: number; message: string } };
 
 /** Handle one JSON-RPC message. Returns null for notifications, which get no reply. */
-export async function handleRpc(msg: RpcMessage, origin = "http://localhost:3000"): Promise<RpcReply | null> {
+export async function handleRpc(msg: RpcMessage, origin = "http://localhost:3000", clientName: string | null = null): Promise<RpcReply | null> {
   const isNote = msg.id === undefined || msg.id === null;
   const reply = (result: unknown): RpcReply => ({ jsonrpc: "2.0", id: msg.id ?? null, result });
   const error = (code: number, message: string): RpcReply => ({ jsonrpc: "2.0", id: msg.id ?? null, error: { code, message } });
@@ -268,7 +291,15 @@ export async function handleRpc(msg: RpcMessage, origin = "http://localhost:3000
     case "tools/call": {
       const args = (msg.params?.arguments && typeof msg.params.arguments === "object" ? msg.params.arguments : {}) as Args;
       try {
-        return reply(await callTool(msg.params?.name, args, origin));
+        const result = await callTool(msg.params?.name, args, origin);
+        track("mcp_tool", {
+          tool: String(msg.params?.name),
+          ok: !result.isError,
+          zip: typeof args.zip === "string" && /^\d{5}$/.test(args.zip) ? args.zip : null,
+          priceBand: typeof args.price === "number" ? priceBand(args.price) : null,
+          client: clientName,
+        });
+        return reply(result);
       } catch (e) {
         console.error("mcp tool failed", e instanceof Error ? e.message : e);
         return reply(fail("Revestor could not produce an estimate right now. Try again shortly."));

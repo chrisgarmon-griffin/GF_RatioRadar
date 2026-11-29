@@ -104,7 +104,8 @@
 
   function mount(host) {
     var d = host.dataset;
-    var st = { downPct: 0.2, term: "30", quote: null, shown: null, seq: 0, ctrl: null, timer: 0, raf: 0 };
+    var d0 = Math.round(Number(d.down)), t0 = { "30-year": "30", "40-year": "40", "interest-only": "io" }[d.term] || "30";
+    var st = { downPct: d0 >= 20 && d0 <= 50 ? d0 / 100 : 0.2, term: t0, quote: null, shown: null, seq: 0, ctrl: null, timer: 0, raf: 0 };
     var root = host.attachShadow({ mode: "open" });
     var card = el("section", { className: "card", attrs: { "aria-label": "Revestor investor financing estimate" } });
     root.append(el("style", { textContent: CSS }), card);
@@ -154,9 +155,9 @@
       segBtn[order[i]].b.focus();
     };
 
-    var sRent = el("dd"), sPay = el("dd"), sFlow = el("dd");
+    var sRentL = el("dt", { textContent: "Est. rent" }), sRent = el("dd"), sPay = el("dd"), sFlow = el("dd");
     var stats = el("dl", { className: "stats" }, [
-      el("div", {}, [el("dt", { textContent: "Est. rent" }), sRent]),
+      el("div", {}, [sRentL, sRent]),
       el("div", {}, [el("dt", { textContent: "Payment" }), sPay]),
       el("div", {}, [el("dt", { textContent: "Cash flow" }), sFlow]),
     ]);
@@ -237,9 +238,14 @@
         : q.need.reachable
           ? "Reaches 1.0 at about " + pct(q.need.downPct) + " down."
           : "Does not reach 1.0 within 50% down on this loan type.";
-      vSub.textContent = q.dscrLow && q.dscrHigh
-        ? "Likely range " + fx(q.dscrLow) + " to " + fx(q.dscrHigh) + ", based on the rent estimate range."
-        : "";
+      vSub.textContent = q.rentBasis === "placeholder"
+        ? "No rent estimate is available for this address, so this uses a rough stand-in. Do not rely on it."
+        : q.rentBasis === "provided"
+          ? "Based on the rent you provided. A loan officer will confirm it against the lease or appraisal."
+          : q.dscrLow && q.dscrHigh
+            ? "Likely range " + fx(q.dscrLow) + " to " + fx(q.dscrHigh) + ", based on the rent estimate range."
+            : "";
+      sRentL.textContent = q.rentBasis === "provided" ? "Your rent" : "Est. rent";
       var target = !good && q.need.reachable ? Math.ceil(q.need.downPct * 100) / 100 : null;
       reach.hidden = target == null;
       if (target != null) {
@@ -252,7 +258,7 @@
       sFlow.textContent = (q.monthlyCashFlow >= 0 ? "+" : "") + money(q.monthlyCashFlow);
       sFlow.className = q.monthlyCashFlow >= 0 ? "pos" : "neg";
       var rows = [
-        ["Estimated rent", "", money(q.monthlyRent) + "/mo"],
+        [q.rentBasis === "provided" ? "Rent" : "Estimated rent", q.rentBasis === "provided" ? "provided by you" : q.rentBasis === "placeholder" ? "rough stand-in" : "", money(q.monthlyRent) + "/mo"],
         [(st.term === "io" ? "Interest" : "Principal and interest"), (q.rate * 100).toFixed(3) + "% rate, " + money(Number(d.price) - q.downPayment) + " loan", money(q.monthlyPI)],
         ["Property tax", q.usedListingTax ? "from listing" : "estimate", money(q.monthlyTax)],
         ["Insurance", "estimate", money(q.monthlyInsurance)],
@@ -275,7 +281,7 @@
         signal: ctrl.signal,
         body: JSON.stringify({
           address: d.address, city: d.city, state: d.state, zip: d.zip, price: d.price,
-          beds: d.beds, baths: d.baths, sqft: d.sqft, taxAnnual: d.taxAnnual, hoaMonthly: d.hoaMonthly,
+          beds: d.beds, baths: d.baths, sqft: d.sqft, taxAnnual: d.taxAnnual, hoaMonthly: d.hoaMonthly, monthlyRent: d.rent,
           downPct: st.downPct, interestOnly: st.term === "io", fortyYear: st.term === "40",
         }),
       })
@@ -362,7 +368,8 @@
           body: JSON.stringify({
             name: name.input.value, email: email.input.value, phone: phone.input.value, website: hp.value, consent: true,
             listingSummary: [d.address, d.city, d.state, d.zip].filter(Boolean).join(", ") + " | " + money(Number(d.price)) + " | DSCR " + fx(q.dscr),
-            search: { source: "widget", host: location.hostname, downPct: st.downPct, term: st.term, rate: q.rate, monthlyRent: q.monthlyRent },
+            search: { source: d.sid ? "connector-handoff" : "widget", scenarioId: d.sid || undefined, host: location.hostname, downPct: st.downPct, term: st.term, rate: q.rate, monthlyRent: q.monthlyRent, rentBasis: q.rentBasis },
+            utm: (function () { var u = {}; new URLSearchParams(location.search).forEach(function (v, k) { if (/^utm_[a-z]+$/.test(k)) u[k] = v; }); return u; })(),
             referrer: location.href,
           }),
         })

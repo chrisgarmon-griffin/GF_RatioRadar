@@ -25,11 +25,14 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as RpcMessage | RpcMessage[] | null;
   if (!body) return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400 });
   const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
+  // Which assistant is calling, for per-assistant lead counts. Best effort from the user agent.
+  const ua = (req.headers.get("user-agent") || "").toLowerCase();
+  const client = ua.includes("claude") ? "claude" : ua.includes("openai") || ua.includes("chatgpt") ? "chatgpt" : ua.includes("google") || ua.includes("gemini") ? "gemini" : ua.includes("grok") || ua.includes("xai") ? "grok" : "other";
   if (Array.isArray(body)) {
-    const replies = (await Promise.all(body.map((m) => handleRpc(m, origin)))).filter(Boolean);
+    const replies = (await Promise.all(body.map((m) => handleRpc(m, origin, client)))).filter(Boolean);
     return replies.length ? NextResponse.json(replies) : new NextResponse(null, { status: 202 });
   }
-  const reply = await handleRpc(body, origin);
+  const reply = await handleRpc(body, origin, client);
   return reply ? NextResponse.json(reply) : new NextResponse(null, { status: 202 });
 }
 

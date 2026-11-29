@@ -1,6 +1,45 @@
 # Revestor: Scoping
 
-Version 2, 2026-09-30. Supersedes the first scoping draft. Data source detail lives in [DATA_SOURCE_AUDIT.md](DATA_SOURCE_AUDIT.md).
+Version 2, 2026-09-30, with an update section added 2026-11-29. Supersedes the first scoping draft. Data source detail lives in [DATA_SOURCE_AUDIT.md](DATA_SOURCE_AUDIT.md).
+
+## 0. Update, 2026-11-29: what has changed since version 2
+
+The product in section 1 is unchanged. What changed is how it gets inventory and how investors reach it. Sections 4 to 10
+below predate this update. Where they disagree with this section, this section is current.
+
+**Listing feed (Constellation Data Labs, call on 2026-10-28).** Public display needs an IDX licence and a broker of record per
+MLS. Three options: our own broker, Constellation's broker network, or an analytics-only licence with no public display and
+no photos. Quoted on the call, not in writing: about $200 per MLS a month ($250 with their broker network), a 15-MLS minimum
+of about $36K a year, standard terms of 5 to 7 years. Their nationwide totals did not match their per-MLS rate. Their AVM is
+value-only, so it does not replace a rent source. Agreed: a free, private pilot on CRMLS, North Texas and Stellar MLS behind
+a login. Sandbox access and a written quote had not arrived when this was written.
+
+**Launch plan: three inventory layers, cheapest first.**
+1. ZIP buy box: the price ceiling that reaches DSCR 1.0 in a ZIP, by bedrooms and down payment. Needs no listings.
+   `src/lib/buybox.ts`. Demo on sample rents for eight ZIPs.
+2. Partner listings: brokers share the listings their own brokerage represents, credited and linked back. Demo at
+   `/partner-listings` on fictional data.
+3. Licensed feed: added market by market if the pilot shows listings convert.
+
+**Two channels, both supplements to the search.**
+- Broker widget: our DSCR box on a broker's own listing pages (`public/revestor-widget.js`, demo at `/widget-demo`).
+- AI connector: an MCP server so an investor's AI assistant can ask Revestor for a DSCR (`docs/MCP_CONNECTOR.md`).
+  Connected to Claude as a private custom connector on 2026-11-29.
+
+**Rent.** RentCast adapter added and confirmed with a live key on 2026-10-06. RentRange was evaluated and dropped on cost
+($9 to $14 a report). Zillow data may not be used in the product. The rent backtest against funded DSCR loans has not run:
+it is waiting on appraisal and lease rents from LendingPad.
+
+**Gates before anything reaches the public or a broker.**
+- RESPA review by counsel of the widget and partner listings. Not reviewed, not cleared.
+- MLS rules on brokers sharing their own listings, and on a lender widget on IDX pages. Not read.
+- Compliance review of disclosures, consent text and whether a rate can be shown. Not started.
+- Real rent and rate data. Everything in the demos is sample data.
+- Lead tracking through to funded loans. Events are logged, but nothing joins a lead to a funded loan yet.
+- This branch has not been merged with `main`, which carries the newer site design.
+
+**Decisions waiting on Bill.** Launch on layers 1 and 2 with the feed added later; send the widget and partner model to
+counsel; take the connector toward a public listing; whether SEO is still a launch goal.
 
 ## 1. What we are building
 

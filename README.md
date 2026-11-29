@@ -22,6 +22,7 @@ npm run typecheck
 - `src/lib/buybox.ts`: ZIP buy box, the price ceiling that reaches DSCR 1.0 for a ZIP by bedrooms and down payment. Needs no listings. Demo uses sample rents for eight ZIPs.
 - `/partner-listings` and `src/lib/partner-listings.ts`: private demo of the investor search (ZIP search with the buy-box answer, then partner listings, then a placeholder for licensed feed listings). Partner listings are listings that partner brokers would send to Revestor themselves (their own listings only, by written opt-in), ranked by DSCR, credited and linked back to the broker page. All data is fictional.
 - `src/lib/mcp.ts`, `POST /api/mcp` and `scripts/revestor-mcp.ts`: private demo of a Revestor MCP connector for AI assistants (DSCR quote, ZIP buy box, partner listings, loan officer handoff link). See [docs/MCP_CONNECTOR.md](docs/MCP_CONNECTOR.md).
+- `/check`: the scenario page the connector hands off to, with the widget prefilled and the contact form. `src/lib/events.ts` logs each funnel step without personal data.
 - `src/lib/leads.ts` and `POST /api/leads`: lead capture with consent and attribution. Writes `.data/leads.jsonl` until a CRM handoff exists.
 
 ## Assumptions to confirm

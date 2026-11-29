@@ -13,6 +13,19 @@ Status: private demo on sample rent and rate. Not submitted to any connector dir
 | `find_partner_listings` | Partner broker listings ranked by DSCR, with agent and brokerage credit. Demo listings are fictional. |
 | `loan_officer_handoff` | A link to Griffin's form with the scenario and tracking tags attached. Collects nothing in chat. |
 
+`dscr_quote` also takes `monthly_rent` when the investor states their own rent, and it replaces the estimate. When no rent
+estimate exists for an address, the answer says so and asks for the rent instead of presenting a guess as real.
+
+The handoff link opens `/check`, Revestor's scenario page. It shows the scenario again, lets the investor adjust it, and
+holds the contact form and consent language. Each link carries a scenario id (`sid`) that is saved on the lead.
+
+## Funnel tracking
+
+`src/lib/events.ts` writes one JSON line per step to the server log (Vercel runtime logs): `mcp_tool` (tool, ZIP, price
+band, which assistant), `handoff_created`, `handoff_opened`. The lead record carries the same `sid` and the `utm_medium=mcp`
+tag. No names, emails, phones or street addresses are logged. This is enough to count a demo or a short test. A public
+launch needs a durable store and a HubSpot lead-source value so leads can be joined to funded loans.
+
 Every result carries the "estimate only, not a loan offer" disclosure, and a demo flag while `NEXT_PUBLIC_DEMO_MODE` is not `false`.
 
 ## Run it

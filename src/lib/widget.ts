@@ -1,4 +1,5 @@
 import { computeDscr, DEFAULT_ASSUMPTIONS, requiredDownPayment, type Assumptions, type DownPaymentNeed } from "./dscr";
+import { zipRents, type BuyBoxBeds } from "./buybox";
 import { sampleRentFor } from "./partner-listings";
 import { rates, rents } from "./providers";
 
@@ -21,6 +22,11 @@ export interface WidgetInput {
   taxAnnual?: number;
   /** Monthly HOA dues in dollars, from the listing. Optional. */
   hoaMonthly?: number;
+  /**
+   * Monthly rent the user already knows (a lease or an appraisal). When given it replaces the estimate.
+   * Only accept this from the investor themselves (connector, scenario page), never from a third-party listing page.
+   */
+  monthlyRent?: number;
   downPct: number;
   interestOnly: boolean;
   fortyYear: boolean;
@@ -65,6 +71,10 @@ export function validateWidget(body: unknown): WidgetValidation {
       sqft: nonNeg(b.sqft),
       taxAnnual: opt(b.taxAnnual, price * 0.1),
       hoaMonthly: opt(b.hoaMonthly, 5_000),
+      monthlyRent: (() => {
+        const r = num(b.monthlyRent);
+        return r >= 200 && r <= 50_000 ? Math.round(r) : undefined;
+      })(),
       downPct,
       interestOnly,
       fortyYear,
@@ -80,6 +90,8 @@ export interface WidgetQuote {
   dscrHigh?: number;
   monthlyRent: number;
   rentSource: string;
+  /** Where the rent came from: the user's own figure, a rent estimate, or a rough stand-in that should not be relied on. */
+  rentBasis: "provided" | "estimate" | "placeholder";
   rate: number;
   rateSource: string;
   monthlyPI: number;
@@ -114,11 +126,20 @@ export async function quoteWidget(i: WidgetInput): Promise<WidgetQuote> {
     }),
     ...terms.map((t) => rates().quote({ ...flags[t], downPct: i.downPct, loanAmount })),
   ]);
-  // Demo only: while rent is sample data, known demo listings use their own sample rent so each one differs.
-  const sample = providerRent.source === "fixture" ? sampleRentFor(i.address, i.zip) : undefined;
-  const rent = sample
-    ? { ...providerRent, monthlyRent: sample, low: Math.round(sample * 0.92), high: Math.round(sample * 1.08) }
-    : providerRent;
+  // Rent, in order of trust: the user's own figure, then the rent provider. While the provider is sample data,
+  // demo listings use their own sample rent and other addresses fall back to the ZIP benchmark for their bedroom
+  // count. Anything left is a rough stand-in and is flagged as a placeholder so callers can say so.
+  let rent = providerRent;
+  let rentBasis: WidgetQuote["rentBasis"] = "estimate";
+  if (i.monthlyRent) {
+    rent = { monthlyRent: i.monthlyRent, source: "provided by user" };
+    rentBasis = "provided";
+  } else if (providerRent.source === "fixture") {
+    const beds = ([2, 3, 4].includes(i.beds) ? i.beds : 3) as BuyBoxBeds;
+    const sample = sampleRentFor(i.address, i.zip) ?? zipRents(i.zip)?.rents[beds];
+    if (sample) rent = { ...providerRent, monthlyRent: sample, low: Math.round(sample * 0.92), high: Math.round(sample * 1.08) };
+    else rentBasis = "placeholder";
+  }
   const taxAnnual = i.taxAnnual ?? i.price * DEFAULT_ASSUMPTIONS.taxRate;
   const hoa = i.hoaMonthly ?? 0;
   // HOA is a fixed monthly cost like tax, so fold it into the price-based rate the engine already handles.
@@ -135,6 +156,7 @@ export async function quoteWidget(i: WidgetInput): Promise<WidgetQuote> {
     dscrHigh: rent.high ? run(selected, rent.high).dscr : undefined,
     monthlyRent: rent.monthlyRent,
     rentSource: rent.source,
+    rentBasis,
     rate: rate.rate,
     rateSource: rate.source,
     monthlyPI: mid.monthlyPI,
