@@ -1,6 +1,7 @@
 import { BUYBOX_BEDS, DEMO_ZIPS, maxPriceForDscr, zipRents } from "./buybox";
 import { DEMO } from "./config";
 import { priceBand, scenarioId, track } from "./events";
+import { assumptionsOrDefault } from "./property-costs";
 import { PARTNER_LISTINGS } from "./partner-listings";
 import { rates } from "./providers";
 import { quoteWidget, validateWidget, type WidgetQuote } from "./widget";
@@ -179,7 +180,7 @@ async function zipBuyBox(a: Args): Promise<ToolResult> {
   const cols = await Promise.all(
     downs.map(async (d) => {
       const rate = (await rates().quote({ ...flags, downPct: d / 100 })).rate;
-      return { down: d, rate, ceilings: BUYBOX_BEDS.map((b) => Math.floor(maxPriceForDscr({ monthlyRent: market.rents[b], annualRate: rate, downPct: d / 100, ...flags }) / 1000) * 1000) };
+      return { down: d, rate, ceilings: BUYBOX_BEDS.map((b) => Math.floor(maxPriceForDscr({ monthlyRent: market.rents[b], annualRate: rate, downPct: d / 100, ...flags }, undefined, assumptionsOrDefault(market.state)) / 1000) * 1000) };
     }),
   );
   const rows = BUYBOX_BEDS.map((b, i) => ({

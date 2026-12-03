@@ -29,10 +29,11 @@ describe("widget quote (fixture providers)", () => {
     if (!v.ok) throw new Error(v.error);
     return v.input;
   };
-  it("uses the placeholder tax when the listing has none", async () => {
+  it("uses the state tax estimate when the listing has none", async () => {
     const q = await quoteWidget(input());
     expect(q.usedListingTax).toBe(false);
-    expect(q.monthlyTax).toBeCloseTo((349000 * 0.011) / 12, 2);
+    // California uses the reviewed 0.70% investment-property estimate from the main site.
+    expect(q.monthlyTax).toBeCloseTo((349000 * 0.007) / 12, 2);
     expect(q.pitia).toBeCloseTo(q.monthlyPI + q.monthlyTax + q.monthlyInsurance, 2);
     expect(q.dscr).toBeCloseTo(q.monthlyRent / q.pitia, 6);
   });

@@ -1,6 +1,7 @@
 import { computeDscr, DEFAULT_ASSUMPTIONS, requiredDownPayment, type Assumptions, type DownPaymentNeed } from "./dscr";
 import { zipRents, type BuyBoxBeds } from "./buybox";
 import { sampleRentFor } from "./partner-listings";
+import { assumptionsOrDefault } from "./property-costs";
 import { rates, rents } from "./providers";
 
 /**
@@ -32,6 +33,9 @@ export interface WidgetInput {
   fortyYear: boolean;
 }
 
+/** The widget and connector cap suggestions at 50% down, whatever the search engine allows. */
+const WIDGET_ASSUMPTIONS: Assumptions = { ...DEFAULT_ASSUMPTIONS, maxDownPct: 0.5 };
+
 export type WidgetValidation = { ok: true; input: WidgetInput } | { ok: false; error: string };
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -45,7 +49,7 @@ export function validateWidget(body: unknown): WidgetValidation {
   const zip = str(b.zip, 10);
   if (!/^\d{5}$/.test(zip)) return { ok: false, error: "ZIP code is missing" };
   const downPct = Number.isNaN(num(b.downPct)) ? DEFAULT_ASSUMPTIONS.minDownPct : num(b.downPct);
-  if (!(downPct >= DEFAULT_ASSUMPTIONS.minDownPct && downPct <= DEFAULT_ASSUMPTIONS.maxDownPct)) {
+  if (!(downPct >= WIDGET_ASSUMPTIONS.minDownPct && downPct <= WIDGET_ASSUMPTIONS.maxDownPct)) {
     return { ok: false, error: "Down payment must be between 20% and 50%" };
   }
   const interestOnly = b.interestOnly === true;
@@ -140,10 +144,12 @@ export async function quoteWidget(i: WidgetInput): Promise<WidgetQuote> {
     if (sample) rent = { ...providerRent, monthlyRent: sample, low: Math.round(sample * 0.92), high: Math.round(sample * 1.08) };
     else rentBasis = "placeholder";
   }
-  const taxAnnual = i.taxAnnual ?? i.price * DEFAULT_ASSUMPTIONS.taxRate;
+  // Tax and insurance estimates follow the main site: reviewed state rates where they exist, else the placeholder.
+  const stateA = assumptionsOrDefault(i.state);
+  const taxAnnual = i.taxAnnual ?? i.price * stateA.taxRate;
   const hoa = i.hoaMonthly ?? 0;
   // HOA is a fixed monthly cost like tax, so fold it into the price-based rate the engine already handles.
-  const a: Assumptions = { ...DEFAULT_ASSUMPTIONS, taxRate: (taxAnnual + hoa * 12) / i.price };
+  const a: Assumptions = { ...WIDGET_ASSUMPTIONS, insuranceRate: stateA.insuranceRate, taxRate: (taxAnnual + hoa * 12) / i.price };
   const selected: WidgetTerm = i.interestOnly ? "io" : i.fortyYear ? "40" : "30";
   const rateFor = (t: WidgetTerm) => quotes[terms.indexOf(t)];
   const run = (t: WidgetTerm, monthlyRent: number) =>
@@ -161,7 +167,7 @@ export async function quoteWidget(i: WidgetInput): Promise<WidgetQuote> {
     rateSource: rate.source,
     monthlyPI: mid.monthlyPI,
     monthlyTax: taxAnnual / 12,
-    monthlyInsurance: (i.price * DEFAULT_ASSUMPTIONS.insuranceRate) / 12,
+    monthlyInsurance: (i.price * stateA.insuranceRate) / 12,
     monthlyHoa: hoa,
     pitia: mid.pitia,
     downPct: i.downPct,

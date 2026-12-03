@@ -1,4 +1,5 @@
-import { computeDscr, requiredDownPayment, TARGET_DSCR } from "./dscr";
+import { computeDscr, requiredDownPayment, requiredRate, TARGET_DSCR } from "./dscr";
+import { assumptionsOrDefault } from "./property-costs";
 import { rates, rents, type Listing } from "./providers";
 import type { SearchParams, SearchResponse, SearchRow } from "./search";
 
@@ -54,13 +55,17 @@ export async function lookupAddress(i: LookupInput): Promise<SearchResponse> {
     rates().quote({ interestOnly: i.interestOnly, fortyYear: i.fortyYear, downPct: i.downPct, loanAmount: Math.round(i.price * (1 - i.downPct)) }),
   ]);
   const base = { price: i.price, annualRate: rate.rate, interestOnly: i.interestOnly, fortyYear: i.fortyYear };
-  const at = (monthlyRent: number) => computeDscr({ ...base, monthlyRent, downPct: i.downPct }).dscr;
+  const assumptions = assumptionsOrDefault(i.state);
+  const at = (monthlyRent: number) => computeDscr({ ...base, monthlyRent, downPct: i.downPct }, assumptions).dscr;
   const row: SearchRow = {
     listing, rent,
     dscr: at(rent.monthlyRent),
     dscrLow: at(rent.low ?? rent.monthlyRent),
     dscrHigh: at(rent.high ?? rent.monthlyRent),
-    need: requiredDownPayment({ ...base, monthlyRent: rent.monthlyRent }, TARGET_DSCR),
+    need: requiredDownPayment({ ...base, monthlyRent: rent.monthlyRent }, TARGET_DSCR, assumptions),
+    rateNeed: requiredRate({ ...base, monthlyRent: rent.monthlyRent, downPct: i.downPct }, TARGET_DSCR, assumptions),
+    assumptions,
+    hoaKnown: false,
   };
   const params: SearchParams = {
     states: i.state ? [i.state] : [], zip: i.zip, mode: "forward",

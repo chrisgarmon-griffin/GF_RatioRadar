@@ -1,6 +1,6 @@
-# Revestor
+# Ratio Radar
 
-DSCR-first property search for Griffin Funding: search inventory, see an instant DSCR, route into a Griffin pre-qual.
+DSCR-first property exploration and investment calculators for Griffin Funding. Current property inventory is illustrative. Calculator estimates support a human financing review.
 Scope and locked decisions: [docs/SCOPING.md](docs/SCOPING.md). Source audit: [docs/DATA_SOURCE_AUDIT.md](docs/DATA_SOURCE_AUDIT.md).
 
 ## Run
@@ -15,29 +15,66 @@ npm run typecheck
 ## What exists
 
 - `src/lib/dscr.ts`: pure DSCR math. Ratio, interest-only, 40-year, and closed-form required down payment to hit 1.0.
-- `src/lib/providers/`: Listings, Rent, Rate interfaces. Fixture (sample) implementations by default. `RENT_PROVIDER=housecanary` uses the HouseCanary rental AVM (range, 24-hour cache, concurrency-limited). `RENT_PROVIDER=rentcast` uses the RentCast rent AVM (range, 24-hour cache, single-family, condo and townhome only). `RATE_PROVIDER=bankingbridge` uses a BankingBridge adapter whose request and response shapes are assumed until we have their docs. Live providers never fall back to fixtures. No listing adapter yet.
+- `src/lib/providers/`: Listings, Rent, Rate interfaces. Fixture implementations plus a HouseCanary adapter with documented response validation, bounded caching and typed errors. Live listings are not implemented; BankingBridge remains a test-only prototype. Demo mode prevents live rent lookup.
 - `src/lib/search.ts` and `POST /api/search`: forward mode (ratio per listing) and inverse mode (listings that reach 1.0 within the down payment the buyer will bring, sorted by lowest down).
 - `src/app/page.tsx` and `src/components/`: landing page, search, listing cards, lead dialog.
-- `public/revestor-widget.js`, `POST /api/widget`, `src/lib/widget.ts` and `/widget-demo`: private demo of an embeddable DSCR widget for a broker's own listing page. It uses the listing's real tax and HOA when the page supplies them. Styled to the Revestor navy and lime branding on `main`, with a DSCR gauge, down payment slider, loan type comparison and lead form. Sample rent and rate, same-origin only, fictional brokerage. Not reviewed for RESPA or MLS display rules, so do not give it to a broker.
-- `src/lib/buybox.ts`: ZIP buy box, the price ceiling that reaches DSCR 1.0 for a ZIP by bedrooms and down payment. Needs no listings. Demo uses sample rents for eight ZIPs.
-- `/partner-listings` and `src/lib/partner-listings.ts`: private demo of the investor search (ZIP search with the buy-box answer, then partner listings, then a placeholder for licensed feed listings). Partner listings are listings that partner brokers would send to Revestor themselves (their own listings only, by written opt-in), ranked by DSCR, credited and linked back to the broker page. All data is fictional.
-- `src/lib/mcp.ts`, `POST /api/mcp` and `scripts/revestor-mcp.ts`: private demo of a Revestor MCP connector for AI assistants (DSCR quote, ZIP buy box, partner listings, loan officer handoff link). See [docs/MCP_CONNECTOR.md](docs/MCP_CONNECTOR.md).
-- `/check`: the scenario page the connector hands off to, with the widget prefilled and the contact form. `src/lib/events.ts` logs each funnel step without personal data.
-- `src/lib/leads.ts` and `POST /api/leads`: lead capture with consent and attribution. Writes `.data/leads.jsonl` until a CRM handoff exists.
+- `src/lib/leads.ts` and `POST /api/leads`: lead capture with consent and attribution. Demo mode stores nothing; live mode uses a configured webhook, or a local development file. Vercel live mode without a webhook fails rather than losing leads.
 
 ## Assumptions to confirm
 
-- DSCR = rent / PITIA. Tax 1.10% and insurance 0.45% of price are placeholders, not sourced.
-- 20% minimum down, 50% cap before a deal reads "unreachable".
+- DSCR = rent / PITIA, including supplied monthly HOA. State investment-property estimates: CA 0.70%, TX 1.90%, FL 1.02%; insurance 0.30% annually. Unknown HOA is flagged and modeled at $0.
+- 20% down by default. Reverse solver can report required down above 50%; this is mathematical feasibility, not loan eligibility.
 - 40-year and interest-only are mutually exclusive in the UI (IO is priced on interest alone).
-- Fixture rate adjusters (+0.25% IO, +0.125% 40-year, -0.125% at 25%+ down) are invented until BankingBridge is wired.
+- Fixed 7.99% example rate until BankingBridge is verified. Reverse rate is a mathematical target, not available pricing or a buydown-cost quote. See docs/dscr-mvp.md.
 
 ## Product identity
 
-Revestor (revestor.com) is the relaunch of the original Revestor, acquired by Griffin in December 2025. Scope: [docs/SCOPING.md](docs/SCOPING.md).
+Ratio Radar is the next version of Revestor (revestor.com), acquired by Griffin in December 2025. Scope: [docs/SCOPING.md](docs/SCOPING.md).
 
 ## Deployment
 
-Vercel project `ratio-radar` (Griffin Funding team), linked to this repo. The current deployment builds the `claude/focused-albattani-tjpabu` branch and is served at https://ratio-radar.vercel.app behind Vercel Authentication (team members only). The `main` branch is still the empty initial commit, so nothing deploys from it yet.
+Vercel project `ratio-radar` in the Griffin Funding team is connected to this repo. Production is deployed from `main` at https://ratio-radar.vercel.app. Feature branches receive preview deployments. Authentication and environment configuration are managed in Vercel and must be verified live before public release.
 
-Demo mode is on by default (`NEXT_PUBLIC_DEMO_MODE`): the site is `noindex`, shows a sample-data banner, and validates lead forms without storing them. Before a public launch: set `NEXT_PUBLIC_DEMO_MODE=false`, `LEAD_WEBHOOK_URL`, `NEXT_PUBLIC_NMLS` and `NEXT_PUBLIC_SITE_URL`, wire real listings, and merge to `main`.
+Demo mode is on by default (`NEXT_PUBLIC_DEMO_MODE`): noindex, explicit sample-data disclosures, and form validation without storage or webhook delivery. A configured webhook cannot override demo mode. Public launch still requires licensed live data, reviewed disclosures, a durable lead destination, NMLS and canonical-domain configuration.
+
+## Redesign and verification
+
+The property explorer combines an image-led bento gallery with Griffin's warm-paper/red editorial UI. It adds property comparison, detailed scenario breakdowns, table view, sorting, shareable filters, resilient loading/error states and mobile/keyboard support. See [design decisions and boundaries](docs/DESIGN-REDESIGN.md).
+
+Use Node 22 (`.nvmrc`):
+
+```sh
+npm ci
+npm run check
+npm run start -- --port 3123
+# In another terminal; local Chrome required:
+npm run test:e2e
+```
+
+Evidence: [verification/README.md](verification/README.md). Live providers and LOS Connector funded-loan attribution remain outside this UI release.
+
+## Separate calculator pages
+
+Next.js remains the application framework. Routes: `/`, `/calculators`, `/calculators/dscr`, `/calculators/cash-flow`, `/how-it-works`, `/dscr-guide`.
+
+The supplied Griffin wings logo and the requested black/red wordmark appear in the shared header and skyline footer. DSCR supports purchase/refinance, long-term/short-term rent, amortizing/interest-only payments and inverse loan buying power. Cash flow covers operating costs, NOI, cap rate and cash-on-cash return. Explicit browser-local handoffs connect properties to financing and financing to operations.
+
+Source provenance, assumptions, privacy and verified footer references: [calculator integration](docs/CALCULATOR-INTEGRATION.md). The original imported regression suite runs with `node src/lib/calculators/vendor/source-regression.mjs`.
+
+## September 30 selective archive merge
+
+The newer provider infrastructure from the Claude project archive is integrated without restoring its old UI or lead behavior. Partial rent coverage is visible in search results; provider failures return a recoverable error. The header now uses the original griffin with live Griffin Funding / REvestor typography. See [merge decisions and integration boundaries](docs/ARCHIVE-MERGE-2026-09-30.md). The [Chrome extension proposal](docs/CHROME_EXTENSION_OPTION.md) is reference material, not a delivered feature.
+
+## Demo additions from the Revestor planning work (private, sample data)
+
+These sit beside the main site and are not linked from it. None has been reviewed for RESPA, MLS display rules or compliance.
+Plan and status: [docs/SCOPING.md](docs/SCOPING.md) section 0.
+
+- `/partner-listings` and `src/lib/buybox.ts`: investor search demo. A ZIP search returns the buy box (the price ceiling that reaches DSCR 1.0, by bedrooms and down payment), then partner broker listings, then a placeholder for licensed feed listings.
+- `/widget-demo`, `public/revestor-widget.js`, `POST /api/widget`, `src/lib/widget.ts`: embeddable DSCR widget for a broker's own listing page. Same-origin only.
+- `POST /api/mcp`, `src/lib/mcp.ts`, `scripts/revestor-mcp.ts`: Revestor MCP connector for AI assistants. See [docs/MCP_CONNECTOR.md](docs/MCP_CONNECTOR.md).
+- `/check`: the scenario page the connector's loan officer link opens. `src/lib/events.ts` logs each funnel step without personal data.
+- `src/lib/providers/rentcast.ts` and `scripts/check-rentcast.ts`: RentCast rent adapter (single-family, condo and townhome only).
+- `src/lib/lookup.ts` and `POST /api/lookup`: check-an-address with optional live rent (`LOOKUP_RENT_PROVIDER`), rate limited with a daily cap.
+
+The widget, connector and buy box cap their down payment suggestions at 50%.

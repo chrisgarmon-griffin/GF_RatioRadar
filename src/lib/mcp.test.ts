@@ -3,6 +3,8 @@ import { handleRpc, TOOLS } from "./mcp";
 
 const call = async (name: string, args: object) => {
   const r = await handleRpc({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, "https://revestor.example");
+  // Tool results are loosely typed JSON; the assertions below pin the fields that matter.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return r!.result as { content: { text: string }[]; structuredContent?: Record<string, any>; isError?: boolean };
 };
 

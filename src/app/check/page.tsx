@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import Script from "next/script";
 import { priceBand, track } from "@/lib/events";
 
@@ -59,15 +60,11 @@ export default async function Check({ searchParams }: { searchParams: Promise<Pa
   return (
     <div className="ck">
       <style>{CSS}</style>
-      <div className="top">
-        <span className="brand">RE<i>vestor</i></span>
-        <span className="by">Powered by Griffin Funding</span>
-      </div>
       <div className="wrap">
         {!valid ? (
           <div className="bad">
             <h1>This link is missing the property details.</h1>
-            <p className="lede">It needs at least a price and a ZIP code. Ask your assistant for a new link, or <a href="/">start a search on Revestor</a>.</p>
+            <p className="lede">It needs at least a price and a ZIP code. Ask your assistant for a new link, or <Link href="/">start a search on Revestor</Link>.</p>
           </div>
         ) : (
           <>

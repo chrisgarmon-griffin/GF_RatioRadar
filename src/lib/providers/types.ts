@@ -10,7 +10,9 @@ export interface Listing {
   sqft: number;
   propertyType: "SFR" | "Condo" | "Townhome" | "2-4 Unit";
   daysOnMarket: number;
-  /** Constellation supplies no photos. Null means show the placeholder and outbound-link risk applies. */
+  /** Monthly HOA from listing; null/undefined means unknown, never confirmed zero. */
+  monthlyHoa?: number | null;
+  /** Licensed listing media URL, or null for the accessible no-photo fallback. Fixture images are illustrative only. */
   photoUrl: string | null;
   source: string;
 }
@@ -27,7 +29,6 @@ export interface RentEstimate {
   monthlyRent: number;
   low?: number;
   high?: number;
-  /** Model confidence where the source reports one (HouseCanary forecast standard deviation). Lower is tighter. */
   fsd?: number;
   source: string;
 }
@@ -40,23 +41,11 @@ export interface RateQuote {
 }
 
 export interface RateRequest {
+  /** Representative scenario amount, not a property-specific quote. */
+  loanAmount?: number;
   interestOnly: boolean;
   fortyYear: boolean;
   downPct: number;
-  /** Representative loan amount for pricing. Rate sheets adjust by loan size. */
-  loanAmount?: number;
-}
-
-/** Thrown by live providers when a vendor call fails. The message is safe to log, not to show users. */
-export class ProviderError extends Error {
-  constructor(
-    public provider: string,
-    message: string,
-    public status?: number,
-  ) {
-    super(`${provider}: ${message}`);
-    this.name = "ProviderError";
-  }
 }
 
 export interface ListingProvider {
@@ -68,3 +57,16 @@ export interface RentProvider {
 export interface RateProvider {
   quote(r: RateRequest): Promise<RateQuote>;
 }
+
+export class ProviderError extends Error {
+  constructor(
+    public provider: string,
+    message: string,
+    public status?: number,
+  ) {
+    super(`${provider}: ${message}`);
+    this.name = "ProviderError";
+  }
+}
+/** Explicit vendor no-data outcome, distinct from auth, quota and transport failures. */
+export class RentUnavailableError extends ProviderError {}

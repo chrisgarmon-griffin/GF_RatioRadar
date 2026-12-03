@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { BUYBOX_BEDS, DEMO_ZIPS, maxPriceForDscr, zipRents } from "@/lib/buybox";
 import { PARTNER_LISTINGS, type PartnerListing } from "@/lib/partner-listings";
+import { assumptionsOrDefault } from "@/lib/property-costs";
 import { rates } from "@/lib/providers";
 import { quoteWidget, type WidgetQuote, type WidgetTerm } from "@/lib/widget";
 
@@ -122,7 +123,7 @@ export default async function PartnerListings({ searchParams }: { searchParams: 
           return {
             down: d,
             rate,
-            ceilings: BUYBOX_BEDS.map((b) => maxPriceForDscr({ monthlyRent: market.rents[b], annualRate: rate, downPct: d / 100, ...flags })),
+            ceilings: BUYBOX_BEDS.map((b) => maxPriceForDscr({ monthlyRent: market.rents[b], annualRate: rate, downPct: d / 100, ...flags }, undefined, assumptionsOrDefault(market.state))),
           };
         }),
       )
