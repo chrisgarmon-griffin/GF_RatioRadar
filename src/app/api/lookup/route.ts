@@ -12,12 +12,13 @@ export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   if (!allow(ip)) return NextResponse.json({ error: "Too many lookups. Try again in a minute." }, { status: 429 });
 
+  // Validate first so malformed requests cannot use up the day's billed lookups.
+  const v = validateLookup(await req.json().catch(() => null));
+  if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
+
   if (isLive() && !underDailyCap()) {
     return NextResponse.json({ error: "Daily lookup limit reached. Try again tomorrow." }, { status: 429 });
   }
-
-  const v = validateLookup(await req.json().catch(() => null));
-  if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
 
   try {
     return NextResponse.json(await lookupAddress(v.input));
