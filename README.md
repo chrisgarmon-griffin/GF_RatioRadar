@@ -64,3 +64,17 @@ Source provenance, assumptions, privacy and verified footer references: [calcula
 ## September 30 selective archive merge
 
 The newer provider infrastructure from the Claude project archive is integrated without restoring its old UI or lead behavior. Partial rent coverage is visible in search results; provider failures return a recoverable error. The header now uses the original griffin with live Griffin Funding / REvestor typography. See [merge decisions and integration boundaries](docs/ARCHIVE-MERGE-2026-09-30.md). The [Chrome extension proposal](docs/CHROME_EXTENSION_OPTION.md) is reference material, not a delivered feature.
+
+## Demo additions from the Revestor planning work (private, sample data)
+
+These sit beside the main site and are not linked from it. None has been reviewed for RESPA, MLS display rules or compliance.
+Plan and status: [docs/SCOPING.md](docs/SCOPING.md) section 0.
+
+- `/partner-listings` and `src/lib/buybox.ts`: investor search demo. A ZIP search returns the buy box (the price ceiling that reaches DSCR 1.0, by bedrooms and down payment), then partner broker listings, then a placeholder for licensed feed listings.
+- `/widget-demo`, `public/revestor-widget.js`, `POST /api/widget`, `src/lib/widget.ts`: embeddable DSCR widget for a broker's own listing page. Same-origin only.
+- `POST /api/mcp`, `src/lib/mcp.ts`, `scripts/revestor-mcp.ts`: Revestor MCP connector for AI assistants. See [docs/MCP_CONNECTOR.md](docs/MCP_CONNECTOR.md).
+- `/check`: the scenario page the connector's loan officer link opens. `src/lib/events.ts` logs each funnel step without personal data.
+- `src/lib/providers/rentcast.ts` and `scripts/check-rentcast.ts`: RentCast rent adapter (single-family, condo and townhome only).
+- `src/lib/lookup.ts` and `POST /api/lookup`: check-an-address with optional live rent (`LOOKUP_RENT_PROVIDER`), rate limited with a daily cap.
+
+The widget, connector and buy box cap their down payment suggestions at 50%.

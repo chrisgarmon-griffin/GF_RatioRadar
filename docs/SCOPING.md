@@ -1,10 +1,49 @@
-# Ratio Radar: Scoping
+# Revestor: Scoping
 
-Version 2, 2026-09-30. Supersedes the first scoping draft. Data source detail lives in [DATA_SOURCE_AUDIT.md](DATA_SOURCE_AUDIT.md).
+Version 2, 2026-09-30, with an update section added 2026-11-29. Supersedes the first scoping draft. Data source detail lives in [DATA_SOURCE_AUDIT.md](DATA_SOURCE_AUDIT.md).
+
+## 0. Update, 2026-11-29: what has changed since version 2
+
+The product in section 1 is unchanged. What changed is how it gets inventory and how investors reach it. Sections 4 to 10
+below predate this update. Where they disagree with this section, this section is current.
+
+**Listing feed (Constellation Data Labs, call on 2026-10-28).** Public display needs an IDX licence and a broker of record per
+MLS. Three options: our own broker, Constellation's broker network, or an analytics-only licence with no public display and
+no photos. Quoted on the call, not in writing: about $200 per MLS a month ($250 with their broker network), a 15-MLS minimum
+of about $36K a year, standard terms of 5 to 7 years. Their nationwide totals did not match their per-MLS rate. Their AVM is
+value-only, so it does not replace a rent source. Agreed: a free, private pilot on CRMLS, North Texas and Stellar MLS behind
+a login. Sandbox access and a written quote had not arrived when this was written.
+
+**Launch plan: three inventory layers, cheapest first.**
+1. ZIP buy box: the price ceiling that reaches DSCR 1.0 in a ZIP, by bedrooms and down payment. Needs no listings.
+   `src/lib/buybox.ts`. Demo on sample rents for eight ZIPs.
+2. Partner listings: brokers share the listings their own brokerage represents, credited and linked back. Demo at
+   `/partner-listings` on fictional data.
+3. Licensed feed: added market by market if the pilot shows listings convert.
+
+**Two channels, both supplements to the search.**
+- Broker widget: our DSCR box on a broker's own listing pages (`public/revestor-widget.js`, demo at `/widget-demo`).
+- AI connector: an MCP server so an investor's AI assistant can ask Revestor for a DSCR (`docs/MCP_CONNECTOR.md`).
+  Connected to Claude as a private custom connector on 2026-11-29.
+
+**Rent.** RentCast adapter added and confirmed with a live key on 2026-10-06. RentRange was evaluated and dropped on cost
+($9 to $14 a report). Zillow data may not be used in the product. The rent backtest against funded DSCR loans has not run:
+it is waiting on appraisal and lease rents from LendingPad.
+
+**Gates before anything reaches the public or a broker.**
+- RESPA review by counsel of the widget and partner listings. Not reviewed, not cleared.
+- MLS rules on brokers sharing their own listings, and on a lender widget on IDX pages. Not read.
+- Compliance review of disclosures, consent text and whether a rate can be shown. Not started.
+- Real rent and rate data. Everything in the demos is sample data.
+- Lead tracking through to funded loans. Events are logged, but nothing joins a lead to a funded loan yet.
+- This branch has not been merged with `main`, which carries the newer site design.
+
+**Decisions waiting on Bill.** Launch on layers 1 and 2 with the feed added later; send the widget and partner model to
+counsel; take the connector toward a public listing; whether SEO is still a launch goal.
 
 ## 1. What we are building
 
-Ratio Radar is a DSCR-first investment property search for Griffin Funding. It is the next version of Revestor (revestor.com), whose assets Griffin acquired in December 2025. Revestor.com now forwards to Griffin's DSCR page.
+Revestor is a DSCR-first investment property search for Griffin Funding. It relaunches the original Revestor (revestor.com), whose assets Griffin acquired in December 2025. Revestor.com now forwards to Griffin's DSCR page.
 
 An investor searches homes for sale, sees one DSCR ratio per property, changes loan options to reach 1.0, and moves straight into a Griffin pre-qualification. Search, qualify and close in one place.
 
@@ -13,7 +52,7 @@ An investor searches homes for sale, sees one DSCR ratio per property, changes l
 - SEO. A DSCR search experience can win rankings for DSCR terms. The Revestor domain already draws thousands of visits a year with no upkeep.
 - Press. A DSCR search tool from a DSCR lender is a story.
 
-**What Revestor did before, and what we drop.** The old Revestor showed cap rate, cash flow and NOI. Ratio Radar does not. No expense modeling. One number: DSCR.
+**What Revestor did before, and what we drop.** The old Revestor showed cap rate, cash flow and NOI. The relaunch does not. No expense modeling. One number: DSCR.
 
 ## 2. Locked decisions (2026-09-29 meeting with Bill)
 
@@ -51,6 +90,7 @@ Built:
 - Inverse mode ("Find 1.0 deals"): listings that reach 1.0 within the buyer's down payment cap, sorted by lowest down payment.
 - Interest-only and 40-year toggles (mutually exclusive), required down payment per property.
 - Lead capture: "check my loan options" opens a form with consent language, honeypot, and attribution (listing, full search state, UTM, referrer). Leads write to `.data/leads.jsonl` for now.
+- Check-an-address tool: type an address, ZIP and price and get the DSCR with live HouseCanary rent. Needs no listing feed (`LOOKUP_RENT_PROVIDER=housecanary`).
 - Shareable search URLs, FAQ with structured data, robots.txt, sitemap, disclosures footer.
 - Griffin Track A styling. Checked in a browser at desktop and phone width with no console errors.
 - 20 automated tests (DSCR engine, search, lead validation).
@@ -62,6 +102,7 @@ Before launch:
 - NMLS number in the footer (`NEXT_PUBLIC_NMLS`). Required on a mortgage lender site, not set.
 - Compliance review of the consent text and disclosures. Both are drafts.
 - Conta fonts. The font files were not available, so the site uses the fallback stack. Add the font-face block from the Griffin brand build.
+- HouseCanary attribution. Their terms require a link to HouseCanary.com wherever its data is shown publicly. The official attribution snippet from the account's API Keys page renders whenever rents come from HouseCanary (`HouseCanaryAttribution.tsx`).
 - Lead handoff to the LOS or CRM. Replace `saveLead` in `src/lib/leads.ts`.
 - Application URL (`NEXT_PUBLIC_PREQUAL_URL`) shown after a lead is sent.
 
@@ -88,11 +129,15 @@ Three answers unlock the build:
 |---|---|---|
 | Active listings | Existing Revestor feed, or Constellation / IDX | Blocked on section 5 |
 | Photos | Listing media if licensed, else Street View live render as fallback | Blocked on section 5 |
-| Rent | HouseCanary (locked); HUD and Census as cross-check | Adapter merged and contract-checked; no authenticated account verification |
-| Rate | BankingBridge (locked) | Archive prototype preserved test-only; live activation blocked pending verified account mapping |
+| Rent | HouseCanary (locked); HUD and Census as cross-check | Adapter built and confirmed with a HouseCanary test key (2026-10-01). Production key and Premium price still to confirm |
+| Rate | BankingBridge (locked) | Adapter seam built, contract assumed. Needs BankingBridge docs and a sandbox key |
 | Tax and insurance | Census county tax data replaces the 1.10% placeholder | To build |
 
 Free and public data cannot supply "for sale" status, so it cannot carry the MVP alone. It reduces the paid bill and feeds SEO pages. Full source table, costs and confidence labels are in the audit.
+
+### Fallback if listing rights fail
+
+A Chrome extension that overlays DSCR on Zillow and Redfin pages avoids the listing feed and the photo gap, but gives up SEO and inverse search, and carries terms-of-service and Chrome Web Store policy risk. Analysis in [CHROME_EXTENSION_OPTION.md](CHROME_EXTENSION_OPTION.md).
 
 ## 7. Cost paths
 
@@ -105,6 +150,18 @@ Free and public data cannot supply "for sale" status, so it cannot carry the MVP
 | Blended: free data for context, licensed feed for listings | Constellation cost plus any IDX fees | Yes | If terms allow | Lowest once an IDX participant is in place |
 
 Constellation figures are Bill's from the meeting. Confirm them in a written quote.
+
+### HouseCanary rent cost (from Griffin's September 2026 bill)
+
+| Item | Price |
+|---|---|
+| rental_value (Premium) | $3.15 per successful call |
+| value (Premium) | $4.20 per call |
+| Basic endpoints (details, flood, tax_history, owner_occupied and others) | $0.53 per call |
+| Platform fee | $1,050 a month, already paid |
+| Test-key calls | Free |
+
+Rent for every listing in every search at $3.15 is not affordable at scale: 50 listings is $157.50 for one uncached search. Cost controls: persistent cache keyed by address (the model refreshes monthly), live rent only after a user shows intent, a cheaper rent source for the card display, and daily spend caps.
 
 ## 8. What makes it better than a calculator
 
