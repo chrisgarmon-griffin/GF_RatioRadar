@@ -1,8 +1,8 @@
 # Revestor: Scoping
 
-Version 2, 2026-09-30, with an update section added 2026-11-29. Supersedes the first scoping draft. Data source detail lives in [DATA_SOURCE_AUDIT.md](DATA_SOURCE_AUDIT.md).
+Version 2, 2026-09-30, with an update section added 2026-11-29 and revised 2026-12-08. Supersedes the first scoping draft. Data source detail lives in [DATA_SOURCE_AUDIT.md](DATA_SOURCE_AUDIT.md).
 
-## 0. Update, 2026-11-29: what has changed since version 2
+## 0. Update, 2026-11-29, revised 2026-12-08: what has changed since version 2
 
 The product in section 1 is unchanged. What changed is how it gets inventory and how investors reach it. Sections 4 to 10
 below predate this update. Where they disagree with this section, this section is current.
@@ -14,12 +14,36 @@ of about $36K a year, standard terms of 5 to 7 years. Their nationwide totals di
 value-only, so it does not replace a rent source. Agreed: a free, private pilot on CRMLS, North Texas and Stellar MLS behind
 a login. Sandbox access and a written quote had not arrived when this was written.
 
+**Second listing vendor: RealEstateAPI (added 2026-12-08).** Bill spoke with them, and Chris received trial access on
+2026-12-08: $200 in promo credits at $0.10 a record, about 2,000 records, time-limited. Nothing has been spent and no key
+has been created. Their site lists $599 a month for 30,000 records, $1,200 for 150,000 and $2,500 for 400,000, which is far
+below Constellation's quote. They advertise nationwide property records, ownership, valuations, comparables, MLS listings and
+parcel data. This comes from one web search, mostly third-party sources. Their API docs and terms have not been read.
+
+The open question is the same one that gates Constellation: may a lender display these listings, with photos, on a public
+consumer site, under what licence and in which MLSs? Constellation said that needs an IDX licence and a broker of record per
+MLS. One third-party profile says RealEstateAPI's MLS live feeds may need higher tiers or separate approval. Until that is
+answered in writing, treat RealEstateAPI as a candidate for layer 3, not a replacement for it.
+
+- If public display is allowed: it could be the licensed feed at a fraction of the cost, and the Constellation pilot becomes
+  a comparison.
+- If it is internal use only: it can still supply property facts (beds, baths, square feet, unit count), real tax figures
+  and possibly a rent source for the connector, the widget and the rent backtest. It cannot power the public search.
+
+Questions for RealEstateAPI, in writing: public display rights for a lender and in which MLSs; where active listing data
+comes from and how fresh it is; attribution and display rules; whether they offer a rent estimate or only a value estimate;
+whether results may be cached and for how long.
+
+Plan once Bill replies: create a key and test about 20 listings in the pilot ZIPs for fields, freshness and photos before
+the trial ends. No adapter is built until the terms are known.
+
 **Launch plan: three inventory layers, cheapest first.**
 1. ZIP buy box: the price ceiling that reaches DSCR 1.0 in a ZIP, by bedrooms and down payment. Needs no listings.
    `src/lib/buybox.ts`. Demo on sample rents for eight ZIPs.
 2. Partner listings: brokers share the listings their own brokerage represents, credited and linked back. Demo at
    `/partner-listings` on fictional data.
-3. Licensed feed: added market by market if the pilot shows listings convert.
+3. Licensed feed: added market by market if the pilot shows listings convert. Vendor undecided between Constellation and
+   RealEstateAPI.
 
 **Two channels, both supplements to the search.**
 - Broker widget: our DSCR box on a broker's own listing pages (`public/revestor-widget.js`, demo at `/widget-demo`).
@@ -36,7 +60,11 @@ it is waiting on appraisal and lease rents from LendingPad.
 - Compliance review of disclosures, consent text and whether a rate can be shown. Not started.
 - Real rent and rate data. Everything in the demos is sample data.
 - Lead tracking through to funded loans. Events are logged, but nothing joins a lead to a funded loan yet.
-- This branch has not been merged with `main`, which carries the newer site design.
+- Listing vendor and public display rights: undecided, see RealEstateAPI above.
+- The demo work was merged into `main` on 2026-12-03 and uses the main site's 7.99% example rate and state tax estimates.
+
+**Questions waiting on Bill about RealEstateAPI.** What they said about public display and whether it is in writing; which
+plan was discussed; whether it replaces or runs beside the Constellation pilot; whether photos were mentioned.
 
 **Decisions waiting on Bill.** Launch on layers 1 and 2 with the feed added later; send the widget and partner model to
 counsel; take the connector toward a public listing; whether SEO is still a launch goal.
