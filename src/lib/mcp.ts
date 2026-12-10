@@ -75,7 +75,7 @@ export const TOOLS = [
     title: "DSCR quote for a property",
     description:
       "Estimate the debt service coverage ratio (DSCR = monthly rent / monthly payment) for one investment property the user is considering, " +
-      "and the down payment needed to reach 1.0. Use it whenever a user asks whether a rental or investment property cash flows, qualifies for a DSCR loan, or what down payment it needs. " +
+      "and what it takes to reach 1.0: the down payment needed, or the rate a buydown would have to reach. Use it whenever a user asks whether a rental or investment property cash flows, qualifies for a DSCR loan, or what down payment it needs. " +
       "Supply the price and ZIP at minimum; pass taxes and HOA from the listing when available, and the rent if the user knows it. " +
       "Returns an estimate from Griffin Funding, a DSCR lender. Always show the disclosure with the result. Never describe the result as an approval or denial.",
     inputSchema: { type: "object", properties: { ...propertyProps, ...scenarioProps }, required: ["price", "zip"], additionalProperties: false },
@@ -136,9 +136,16 @@ function widgetBody(a: Args) {
 
 function verdict(q: WidgetQuote): string {
   if (q.dscr >= 1) return `Estimated rent covers the payment at ${pct(q.downPct)} down.`;
-  if (q.need.reachable) return `Falls short at ${pct(q.downPct)} down. Reaches 1.0 at about ${pct(q.need.downPct)} down (${money(q.need.downPayment)}).`;
-  return "Does not reach 1.0 within 50% down on this loan type.";
+  const rateText =
+    q.rateNeed.reachable && !q.rateNeed.alreadyMeets
+      ? `Or, keeping ${pct(q.downPct)} down, it reaches 1.0 at a rate of about ${rate3(q.rateNeed.annualRate)} (a buydown target, not a rate offer or its cost).`
+      : `A rate buydown alone would not reach 1.0 at ${pct(q.downPct)} down.`;
+  if (q.need.reachable) return `Falls short at ${pct(q.downPct)} down. Reaches 1.0 at about ${pct(q.need.downPct)} down (${money(q.need.downPayment)}). ${rateText}`;
+  return `Does not reach 1.0 within 50% down on this loan type. ${rateText}`;
 }
+
+/** Round a rate down to the nearest 0.125%, so the target never overstates what would work. */
+const rate3 = (r: number) => `${(Math.floor((r * 100) / 0.125 + 1e-9) * 0.125).toFixed(3)}%`;
 
 async function dscrQuote(a: Args): Promise<ToolResult> {
   const v = validateWidget(widgetBody(a));
@@ -162,7 +169,9 @@ async function dscrQuote(a: Args): Promise<ToolResult> {
   ];
   return ok(lines.filter(Boolean).join("\n"), {
     dscr: q.dscr, dscrLow: q.dscrLow, dscrHigh: q.dscrHigh, reaches1: q.dscr >= 1, downPct: q.downPct, downPayment: q.downPayment,
-    downPctToReach1: q.need.reachable ? q.need.downPct : null, monthlyRent: q.monthlyRent, monthlyPayment: q.pitia,
+    downPctToReach1: q.need.reachable ? q.need.downPct : null,
+    rateToReach1: q.rateNeed.reachable ? q.rateNeed.annualRate : null,
+    monthlyRent: q.monthlyRent, monthlyPayment: q.pitia,
     monthlyCashFlow: q.monthlyCashFlow, rate: q.rate, usedListingTax: q.usedListingTax, rentBasis: q.rentBasis,
     byLoanType: { "30-year": q.byTerm["30"].dscr, "40-year": q.byTerm["40"].dscr, "interest-only": q.byTerm.io.dscr },
   });
@@ -216,6 +225,7 @@ async function findPartnerListings(a: Args): Promise<ToolResult> {
     listings: shown.map(({ l, q }) => ({
       address: l.address, city: l.city, state: l.state, zip: l.zip, price: l.price, beds: l.beds, baths: l.baths, sqft: l.sqft,
       dscr: q.dscr, reaches1: q.dscr >= 1, downPctToReach1: q.need.reachable ? q.need.downPct : null,
+      rateToReach1: q.rateNeed.reachable ? q.rateNeed.annualRate : null,
       monthlyRent: q.monthlyRent, monthlyPayment: q.pitia, listingAgent: l.agent, brokerage: l.brokerage,
     })),
   });

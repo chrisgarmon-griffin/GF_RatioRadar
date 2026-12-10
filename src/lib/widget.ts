@@ -1,4 +1,4 @@
-import { computeDscr, DEFAULT_ASSUMPTIONS, requiredDownPayment, type Assumptions, type DownPaymentNeed } from "./dscr";
+import { computeDscr, DEFAULT_ASSUMPTIONS, requiredDownPayment, requiredRate, type Assumptions, type DownPaymentNeed, type RateNeed } from "./dscr";
 import { zipRents, type BuyBoxBeds } from "./buybox";
 import { sampleRentFor } from "./partner-listings";
 import { assumptionsOrDefault } from "./property-costs";
@@ -106,6 +106,11 @@ export interface WidgetQuote {
   downPct: number;
   downPayment: number;
   need: DownPaymentNeed;
+  /**
+   * Highest rate that reaches 1.0 at the chosen down payment and loan type. A buydown target for a loan officer to
+   * discuss, not available pricing or the cost of a buydown.
+   */
+  rateNeed: RateNeed;
   /** Estimated rent minus the total payment. */
   monthlyCashFlow: number;
   /** DSCR and rate for each loan type at the same down payment, so the widget can compare without three round trips. */
@@ -174,6 +179,11 @@ export async function quoteWidget(i: WidgetInput): Promise<WidgetQuote> {
     downPayment: mid.downPayment,
     need: requiredDownPayment(
       { price: i.price, annualRate: rate.rate, ...flags[selected], monthlyRent: rent.monthlyRent },
+      undefined,
+      a,
+    ),
+    rateNeed: requiredRate(
+      { price: i.price, annualRate: rate.rate, ...flags[selected], monthlyRent: rent.monthlyRent, downPct: i.downPct },
       undefined,
       a,
     ),

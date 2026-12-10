@@ -45,6 +45,12 @@ describe("MCP tools", () => {
     expect(at20.structuredContent).toMatchObject({ reaches1: false });
     expect(at20.structuredContent!.downPctToReach1).toBeGreaterThan(0.2);
     expect(at20.content[0].text).toContain("Falls short");
+    // Rate buydown target: below the example rate, and the ratio at that rate is at least 1.0.
+    const r = at20.structuredContent!.rateToReach1;
+    expect(r).toBeGreaterThan(0);
+    expect(r).toBeLessThan(0.0799);
+    expect(at20.content[0].text).toMatch(/reaches 1\.0 at a rate of about \d+\.\d{3}%/);
+    expect(at20.content[0].text).toContain("not a rate offer");
     const a = await call("dscr_quote", { ...sd, down_pct: 30, loan_type: "interest-only" });
     const b = await call("dscr_quote", { ...sd, down_pct: 0.3, loan_type: "interest-only" });
     expect(a.structuredContent!.dscr).toBeCloseTo(b.structuredContent!.dscr, 9);

@@ -8,7 +8,7 @@ Status: private demo on sample rent and rate. Not submitted to any connector dir
 
 | Tool | What it answers |
 |---|---|
-| `dscr_quote` | DSCR for one property, the payment breakdown, the down payment needed to reach 1.0, and a 30-year, 40-year and interest-only comparison. Uses the listing's real taxes and HOA when given. |
+| `dscr_quote` | DSCR for one property, the payment breakdown, the down payment needed to reach 1.0, the rate a buydown would need to reach 1.0 at the chosen down payment (rounded down to 0.125%, a target and not pricing), and a 30-year, 40-year and interest-only comparison. Uses the listing's real taxes and HOA when given. |
 | `zip_buy_box` | The highest price that still reaches 1.0 in a ZIP, by bedrooms and down payment. Demo data covers eight ZIPs. |
 | `find_partner_listings` | Partner broker listings ranked by DSCR, with agent and brokerage credit. Demo listings are fictional. |
 | `loan_officer_handoff` | A link to Griffin's form with the scenario and tracking tags attached. Collects nothing in chat. |
